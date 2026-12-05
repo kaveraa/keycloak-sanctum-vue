@@ -50,7 +50,7 @@ auth.logout()                    // déconnexion (API + Keycloak)
 ## Prérequis
 
 - Vue 3.3+ (et vue-router 4 ou 5 pour le garde de navigation, facultatif).
-- Une API Laravel avec [kaveraa/laravel-keycloak-sanctum](https://github.com/kaveraa/laravel-keycloak-sanctum) 1.1 ou plus récent (il renvoie le `state` de connexion). Dans son `.env`, la page de retour doit pointer vers le front :
+- Une API Laravel avec [kaveraa/laravel-keycloak-sanctum](https://github.com/kaveraa/laravel-keycloak-sanctum) 1.2 ou plus récent (il renvoie le `state` de connexion). Dans son `.env`, la page de retour doit pointer vers le front :
 
 ```dotenv
 KEYCLOAK_SANCTUM_FRONTEND_CALLBACK_URL=https://app.example.org/login/callback

@@ -50,7 +50,7 @@ auth.logout()                    // logout (API + Keycloak)
 ## Requirements
 
 - Vue 3.3+ (and vue-router 4 or 5 for the navigation guard, optional).
-- A Laravel API with [kaveraa/laravel-keycloak-sanctum](https://github.com/kaveraa/laravel-keycloak-sanctum) 1.1 or later (it sends the login `state` back). In its `.env`, the return page must point to the front-end:
+- A Laravel API with [kaveraa/laravel-keycloak-sanctum](https://github.com/kaveraa/laravel-keycloak-sanctum) 1.2 or later (it sends the login `state` back). In its `.env`, the return page must point to the front-end:
 
 ```dotenv
 KEYCLOAK_SANCTUM_FRONTEND_CALLBACK_URL=https://app.example.org/login/callback
