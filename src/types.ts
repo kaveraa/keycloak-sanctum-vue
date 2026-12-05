@@ -29,7 +29,7 @@ export interface KeycloakSanctumOptions {
   apiUrl?: string
   /** Route prefix of the Laravel package. Default: /sso */
   prefix?: string
-  /** Where to keep the token. Default: 'local' */
+  /** Where to keep the token. Default: 'session' */
   storage?: StorageOption
   /** Key used in storage. Default: 'keycloak-sanctum' */
   storageKey?: string

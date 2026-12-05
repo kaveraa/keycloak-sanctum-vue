@@ -156,7 +156,7 @@ Ajoutez `requiresAuth` ou `roles` dans les `meta` des routes, puis le garde :
 ```js
 // src/router.js
 import { createRouter, createWebHistory } from 'vue-router'
-import { createAuthGuard } from '@kaveraa/keycloak-sanctum-vue'
+import { createAuthGuard } from '@kaveraa/keycloak-sanctum-vue/router'
 import { auth } from './auth'
 
 const router = createRouter({
@@ -274,7 +274,7 @@ const { inactivity } = useAuth()
 |---|---|---|
 | `apiUrl` | `''` (même domaine) | Adresse de l'API Laravel |
 | `prefix` | `'/sso'` | Préfixe des routes du paquet Laravel |
-| `storage` | `'local'` | `'local'` (garde la session), `'session'` (un onglet), `'memory'` (rien n'est gardé), ou un objet compatible `Storage` |
+| `storage` | `'session'` | `'session'` (un onglet, effacé à sa fermeture), `'local'` (garde la session après la fermeture du navigateur), `'memory'` (rien n'est gardé), ou un objet compatible `Storage` |
 | `storageKey` | `'keycloak-sanctum'` | Clé utilisée dans le stockage |
 | `onUnauthenticated` | - | Appelé quand la session se termine (401, inactivité) |
 | `inactivity` | `false` | `{ timeout?, warnBefore?, events? }` |
@@ -305,7 +305,7 @@ Les `meta` de vue-router (`requiresAuth`, `roles`) sont aussi typées.
 - **Le jeton n'est envoyé qu'à l'API** : `auth.fetch()` et `attachAxios()` ne l'ajoutent qu'aux requêtes vers le domaine de `apiUrl`.
 - **Page de retour** : `login(returnTo)` n'accepte que des chemins du site (`/...`). Une adresse externe est ignorée.
 - **CSRF de connexion** : `login()` envoie un `state` aléatoire que l'API renvoie avec le code. `handleCallback()` refuse un code sans ce `state` : un lien contenant le code de quelqu'un d'autre ne peut pas connecter l'utilisateur à un autre compte. Lancez toujours la connexion avec `auth.login()`, pas avec un lien vers `loginUrl()`.
-- **Stockage** : avec `'local'` (le défaut), le jeton est gardé dans `localStorage`, comme la plupart des SPA. Il est donc lisible par un script injecté dans la page (faille XSS). Protégez votre front contre les XSS (pas de `v-html` sur des données utilisateur, en-tête Content-Security-Policy). Pour limiter l'exposition, utilisez `'session'` ou `'memory'`, et une durée de vie courte côté API (`KEYCLOAK_SANCTUM_TOKEN_EXPIRATION`).
+- **Stockage** : par défaut (`'session'`), le jeton est gardé dans `sessionStorage` : il est effacé à la fermeture de l'onglet, et chaque onglet a sa propre session (la session SSO Keycloak reconnecte l'utilisateur sans mot de passe). Avec `'local'`, la session est partagée entre les onglets et survit à la fermeture du navigateur, mais le jeton reste plus longtemps dans le navigateur. Dans les deux cas, il est lisible par un script injecté dans la page (faille XSS). Protégez votre front contre les XSS (pas de `v-html` sur des données utilisateur, en-tête Content-Security-Policy), et utilisez une durée de vie courte côté API (`KEYCLOAK_SANCTUM_TOKEN_EXPIRATION`).
 - La vérification des jetons Keycloak se fait côté API, dans le paquet Laravel.
 
 Pour signaler une faille, ouvrez une [alerte de sécurité privée](https://github.com/kaveraa/keycloak-sanctum-vue/security/advisories/new) plutôt qu'une issue publique.

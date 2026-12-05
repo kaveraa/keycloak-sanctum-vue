@@ -42,7 +42,7 @@ export class KeycloakSanctum<TUser extends AuthUser = AuthUser> {
   constructor(private readonly options: KeycloakSanctumOptions = {}) {
     this.apiUrl = (options.apiUrl ?? '').replace(/\/+$/, '')
     this.prefix = '/' + (options.prefix ?? '/sso').replace(/^\/+|\/+$/g, '')
-    this.store = new SessionStore<TUser>(resolveStorage(options.storage ?? 'local'), options.storageKey ?? 'keycloak-sanctum')
+    this.store = new SessionStore<TUser>(resolveStorage(options.storage ?? 'session'), options.storageKey ?? 'keycloak-sanctum')
     this.returnToStore = resolveStorage('session')
     this.fetcher = options.fetch ?? ((...args: Parameters<typeof fetch>) => globalThis.fetch(...args))
 

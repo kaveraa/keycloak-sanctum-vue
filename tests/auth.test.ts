@@ -45,8 +45,8 @@ describe('session', () => {
     expect(localStorage.getItem('keycloak-sanctum')).toBeNull()
   })
 
-  it('stockage de session', async () => {
-    const { auth } = makeAuth({ storage: 'session' }, { 'POST /sso/token': [200, { token: 't', user: {} }] })
+  it('stockage de session par défaut', async () => {
+    const { auth } = makeAuth({ storage: undefined }, { 'POST /sso/token': [200, { token: 't', user: {} }] })
 
     await auth.handleCallback(callbackUrl())
 
