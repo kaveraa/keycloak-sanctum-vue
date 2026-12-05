@@ -26,7 +26,7 @@ export function fakeApi(routes: Record<string, [number, unknown] | (() => never)
 
 export function makeAuth(options: KeycloakSanctumOptions = {}, routes: Parameters<typeof fakeApi>[0] = {}) {
   const fetch = fakeApi(routes)
-  const auth = createKeycloakSanctum({ apiUrl: API, fetch, ...options })
+  const auth = createKeycloakSanctum({ apiUrl: API, fetch, storage: 'local', ...options })
 
   return { auth, fetch }
 }

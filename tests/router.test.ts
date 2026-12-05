@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { createMemoryHistory, createRouter, type RouteLocationRaw } from 'vue-router'
-import { createAuthGuard } from '../src'
+import { createAuthGuard } from '../src/router'
 import { makeAuth, mockNavigation, storedSession } from './helpers'
 
 const Page = defineComponent({ template: '<div />' })

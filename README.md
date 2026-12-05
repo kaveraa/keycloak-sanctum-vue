@@ -156,7 +156,7 @@ Add `requiresAuth` or `roles` in the route `meta`, then the guard:
 ```js
 // src/router.js
 import { createRouter, createWebHistory } from 'vue-router'
-import { createAuthGuard } from '@kaveraa/keycloak-sanctum-vue'
+import { createAuthGuard } from '@kaveraa/keycloak-sanctum-vue/router'
 import { auth } from './auth'
 
 const router = createRouter({
@@ -274,7 +274,7 @@ const { inactivity } = useAuth()
 |---|---|---|
 | `apiUrl` | `''` (same domain) | Address of the Laravel API |
 | `prefix` | `'/sso'` | Prefix of the Laravel package routes |
-| `storage` | `'local'` | `'local'` (keeps the session), `'session'` (one tab), `'memory'` (nothing is kept), or an object compatible with `Storage` |
+| `storage` | `'session'` | `'session'` (one tab, cleared when it is closed), `'local'` (keeps the session after the browser is closed), `'memory'` (nothing is kept), or an object compatible with `Storage` |
 | `storageKey` | `'keycloak-sanctum'` | Key used in the storage |
 | `onUnauthenticated` | - | Called when the session ends (401, inactivity) |
 | `inactivity` | `false` | `{ timeout?, warnBefore?, events? }` |
@@ -305,7 +305,7 @@ The vue-router `meta` (`requiresAuth`, `roles`) are typed too.
 - **The token is only sent to the API**: `auth.fetch()` and `attachAxios()` only add it to requests to the `apiUrl` domain.
 - **Return page**: `login(returnTo)` only accepts paths of the site (`/...`). An external address is ignored.
 - **Login CSRF**: `login()` sends a random `state` that the API sends back with the code. `handleCallback()` refuses a code without this `state`, so a link with someone else's code cannot log the user in to another account. Always start the login with `auth.login()`, not a link to `loginUrl()`.
-- **Storage**: with `'local'` (the default), the token is kept in `localStorage`, like most SPAs. So a script injected in the page (XSS) can read it. Protect your front-end against XSS (no `v-html` with user data, Content-Security-Policy header). To reduce the risk, use `'session'` or `'memory'`, and a short token lifetime in the API (`KEYCLOAK_SANCTUM_TOKEN_EXPIRATION`).
+- **Storage**: by default (`'session'`), the token is kept in `sessionStorage`: it is deleted when the tab is closed, and each tab has its own session (the Keycloak SSO session logs the user in again without a password). With `'local'`, the session is shared by the tabs and survives the browser closing, but the token stays longer in the browser. In both cases a script injected in the page (XSS) can read it. Protect your front-end against XSS (no `v-html` with user data, Content-Security-Policy header), and use a short token lifetime in the API (`KEYCLOAK_SANCTUM_TOKEN_EXPIRATION`).
 - The Keycloak tokens are checked in the API, by the Laravel package.
 
 To report a security problem, open a [private security advisory](https://github.com/kaveraa/keycloak-sanctum-vue/security/advisories/new), not a public issue.
