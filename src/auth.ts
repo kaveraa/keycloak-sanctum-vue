@@ -1,7 +1,7 @@
 import { computed, shallowRef, type App, type ComputedRef, type InjectionKey, type Ref } from 'vue'
 import { InactivityTimer } from './inactivity'
 import { resolveStorage, SessionStore, type StoredSession } from './storage'
-import type { AuthUser, CallbackResult, KeycloakSanctumOptions } from './types'
+import type { AuthUser, CallbackError, CallbackResult, KeycloakSanctumOptions } from './types'
 
 export const AUTH_KEY: InjectionKey<KeycloakSanctum<any>> = Symbol('keycloak-sanctum')
 
@@ -48,7 +48,12 @@ export class KeycloakSanctum<TUser extends AuthUser = AuthUser> {
 
     this.inactivity = options.inactivity
       ? new InactivityTimer(options.inactivity, {
-          onTimeout: () => this.expire(),
+          onTimeout: () => {
+            if (this.token.value !== null) {
+              this.postLogout(this.token.value).catch(() => undefined)
+            }
+            this.expire()
+          },
           storageKey: this.store.key + ':activity',
         })
       : null
@@ -78,6 +83,8 @@ export class KeycloakSanctum<TUser extends AuthUser = AuthUser> {
   login(returnTo?: string): void {
     if (returnTo !== undefined && isSafePath(returnTo)) {
       this.returnToStore.setItem(this.returnToKey(), returnTo)
+    } else {
+      this.returnToStore.removeItem(this.returnToKey())
     }
 
     window.location.assign(this.loginUrl())
@@ -93,7 +100,7 @@ export class KeycloakSanctum<TUser extends AuthUser = AuthUser> {
 
     const error = params.get('error')
     if (error !== null) {
-      return { ok: false, error, returnTo }
+      return { ok: false, error: knownError(error, 'authentication_failed'), returnTo }
     }
 
     const code = params.get('code')
@@ -117,9 +124,10 @@ export class KeycloakSanctum<TUser extends AuthUser = AuthUser> {
       | null
 
     if (!response.ok || typeof body?.token !== 'string') {
-      return { ok: false, error: body?.error ?? 'invalid_code', returnTo }
+      return { ok: false, error: knownError(body?.error, 'invalid_code'), returnTo }
     }
 
+    this.inactivity?.reset()
     this.setSession({ token: body.token, user: body.user ?? null, expiresAt: body.expires_at ?? null })
     void this.startInactivity()
 
@@ -134,12 +142,18 @@ export class KeycloakSanctum<TUser extends AuthUser = AuthUser> {
       return null
     }
 
-    const response = await this.fetch(this.url('/user'))
-    if (!response.ok) {
+    let response: Response
+    try {
+      response = await this.fetch(this.url('/user'))
+    } catch {
       return null
     }
 
-    const body = (await response.json()) as { user?: TUser }
+    const body = (await response.json().catch(() => null)) as { user?: TUser } | null
+    if (!response.ok || body === null || this.token.value === null) {
+      return null
+    }
+
     this.setSession({ token: this.token.value, user: body.user ?? null, expiresAt: this.expiresAt.value })
 
     return this.user.value
@@ -156,12 +170,9 @@ export class KeycloakSanctum<TUser extends AuthUser = AuthUser> {
 
     if (this.token.value !== null) {
       try {
-        const response = await this.fetcher(this.url('/logout'), {
-          method: 'POST',
-          headers: { Accept: 'application/json', Authorization: `Bearer ${this.token.value}` },
-        })
+        const response = await this.postLogout(this.token.value)
         const body = (await response.json().catch(() => null)) as { logout_url?: string | null } | null
-        logoutUrl = body?.logout_url ?? null
+        logoutUrl = isHttpUrl(body?.logout_url) ? body.logout_url : null
       } catch {
         // the API does not answer: the local session is cleared anyway
       }
@@ -232,7 +243,10 @@ export class KeycloakSanctum<TUser extends AuthUser = AuthUser> {
    */
   settings(): Promise<ServerSettings | null> {
     this.settingsPromise ??= this.fetcher(this.url('/settings'), { headers: { Accept: 'application/json' } })
-      .then((response) => (response.ok ? (response.json() as Promise<ServerSettings>) : null))
+      .then((response) => {
+        if (!response.ok) throw new Error(`settings: ${response.status}`)
+        return response.json() as Promise<ServerSettings>
+      })
       .catch(() => {
         this.settingsPromise = null
         return null
@@ -247,7 +261,7 @@ export class KeycloakSanctum<TUser extends AuthUser = AuthUser> {
   clear(): void {
     this.store.clear()
     this.applySession(null)
-    this.inactivity?.stop()
+    this.inactivity?.reset()
   }
 
   /**
@@ -269,6 +283,15 @@ export class KeycloakSanctum<TUser extends AuthUser = AuthUser> {
     this.removeStorageListener?.()
     this.removeStorageListener = null
     this.inactivity?.stop()
+  }
+
+  /** keepalive: the request is sent even if the page closes or redirects right after */
+  private async postLogout(token: string): Promise<Response> {
+    return this.fetcher(this.url('/logout'), {
+      method: 'POST',
+      keepalive: true,
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+    })
   }
 
   private setSession(session: StoredSession<TUser>): void {
@@ -302,7 +325,8 @@ export class KeycloakSanctum<TUser extends AuthUser = AuthUser> {
     }
 
     const listener = (event: StorageEvent): void => {
-      if (event.key !== this.store.key) {
+      // key null: localStorage.clear() in another tab
+      if (event.key !== null && event.key !== this.store.key) {
         return
       }
 
@@ -338,9 +362,34 @@ export class KeycloakSanctum<TUser extends AuthUser = AuthUser> {
 
 /**
  * Internal site path (/projects?x=1), never an external URL (//site.com, https://...).
+ * Control characters are refused: browsers strip tabs and newlines, so "/\t/site.com"
+ * would become "//site.com".
  */
 function isSafePath(path: string): boolean {
-  return path.startsWith('/') && !path.startsWith('//') && !path.startsWith('/\\')
+  return path.startsWith('/') && !path.startsWith('//') && !path.startsWith('/\\') && !/[\u0000-\u001f\u007f]/.test(path)
+}
+
+function isHttpUrl(url: unknown): url is string {
+  try {
+    return typeof url === 'string' && ['http:', 'https:'].includes(new URL(url).protocol)
+  } catch {
+    return false
+  }
+}
+
+const KNOWN_ERRORS: readonly string[] = [
+  'access_denied',
+  'authentication_failed',
+  'invalid_token',
+  'user_not_found',
+  'invalid_user',
+  'no_role',
+  'invalid_code',
+] satisfies CallbackError[]
+
+/** The error comes from the URL: never free text that a page would display */
+function knownError(error: unknown, fallback: CallbackError): CallbackError {
+  return typeof error === 'string' && KNOWN_ERRORS.includes(error) ? error : fallback
 }
 
 function currentOrigin(): string {

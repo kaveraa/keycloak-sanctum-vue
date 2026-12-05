@@ -48,7 +48,11 @@ export class SessionStore<TUser extends AuthUser = AuthUser> {
       const raw = this.storage.getItem(this.key)
       const parsed = raw ? (JSON.parse(raw) as StoredSession<TUser>) : null
 
-      return parsed && typeof parsed.token === 'string' && parsed.token !== '' ? parsed : null
+      if (!parsed || typeof parsed.token !== 'string' || parsed.token === '') {
+        return null
+      }
+
+      return parsed.expiresAt && Date.parse(parsed.expiresAt) <= Date.now() ? null : parsed
     } catch {
       return null
     }

@@ -16,7 +16,7 @@ describe('déconnexion après inactivité', () => {
   it('compte à rebours, avertissement puis déconnexion', async () => {
     storedSession()
     const onUnauthenticated = vi.fn()
-    const { auth } = makeAuth({ onUnauthenticated, inactivity: { timeout: 2, warnBefore: 30 } })
+    const { auth, fetch } = makeAuth({ onUnauthenticated, inactivity: { timeout: 2, warnBefore: 30 } })
     auth.install(app())
     await vi.advanceTimersByTimeAsync(0)
 
@@ -29,9 +29,34 @@ describe('déconnexion après inactivité', () => {
 
     await vi.advanceTimersByTimeAsync(25_000)
     expect(auth.isAuthenticated.value).toBe(false)
+    expect(fetch).toHaveBeenCalledWith(`${API}/sso/logout`, expect.objectContaining({ method: 'POST' }))
     expect(onUnauthenticated).toHaveBeenCalledOnce()
     expect(auth.inactivity?.secondsLeft.value).toBeNull()
 
+    auth.destroy()
+  })
+
+  it('le délai continue de courir quand l\'onglet est fermé', async () => {
+    storedSession()
+    localStorage.setItem('keycloak-sanctum:activity', String(Date.now() - 10 * 60_000))
+    const { auth } = makeAuth({ inactivity: { timeout: 5 } })
+    auth.install(app())
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(auth.isAuthenticated.value).toBe(false)
+    auth.destroy()
+  })
+
+  it('une nouvelle connexion repart d\'un délai complet', async () => {
+    localStorage.setItem('keycloak-sanctum:activity', String(Date.now() - 10 * 60_000))
+    const { auth } = makeAuth({ inactivity: { timeout: 5 } }, { 'POST /sso/token': [200, { token: 't', user: {} }] })
+    auth.install(app())
+
+    await auth.handleCallback('https://front.test/cb?code=abc')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(auth.isAuthenticated.value).toBe(true)
+    expect(auth.inactivity?.secondsLeft.value).toBe(300)
     auth.destroy()
   })
 

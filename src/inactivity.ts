@@ -50,7 +50,16 @@ export class InactivityTimer {
   start(minutes: number): void {
     this.stop()
     this.timeoutMs = minutes * 60_000
-    this.lastActivity = Date.now()
+
+    // Resumes from the last known activity: closing the tab does not reset the delay
+    const now = Date.now()
+    const last = Number(this.readShared())
+    if (last > 0 && last <= now) {
+      this.lastActivity = last
+    } else {
+      this.lastActivity = now
+      this.share(now)
+    }
 
     for (const event of this.events) {
       window.addEventListener(event, this.onActivity, { passive: true })
@@ -76,6 +85,19 @@ export class InactivityTimer {
   }
 
   /**
+   * Stops the timer and forgets the last activity (logout, new login).
+   */
+  reset(): void {
+    this.stop()
+    this.lastShared = 0
+    try {
+      this.shared.removeItem(this.callbacks.storageKey)
+    } catch {
+      // storage unavailable
+    }
+  }
+
+  /**
    * Counts an activity (for example a "Stay logged in" button in the warning).
    */
   touch(): void {
@@ -88,15 +110,27 @@ export class InactivityTimer {
 
     // Shares the activity with the other tabs, at most every 5 seconds
     if (now - this.lastShared > 5000) {
-      this.lastShared = now
-      try {
-        this.shared.setItem(this.callbacks.storageKey, String(now))
-      } catch {
-        // storage unavailable: each tab counts its own activity
-      }
+      this.share(now)
     }
 
     this.tick()
+  }
+
+  private share(now: number): void {
+    this.lastShared = now
+    try {
+      this.shared.setItem(this.callbacks.storageKey, String(now))
+    } catch {
+      // storage unavailable: each tab counts its own activity
+    }
+  }
+
+  private readShared(): string | null {
+    try {
+      return this.shared.getItem(this.callbacks.storageKey)
+    } catch {
+      return null
+    }
   }
 
   private readonly onSharedActivity = (event: StorageEvent): void => {
