@@ -125,6 +125,7 @@ describe('connexion', () => {
   it.each([
     ['?error=user_not_found', 'user_not_found'],
     ['?error=access_denied', 'access_denied'],
+    ['?error=invalid_user', 'invalid_user'],
     ['', 'missing_code'],
     ['?error=Votre+compte+est+bloqu%C3%A9', 'authentication_failed'],
   ])('erreur dans l\'adresse de retour %s', async (query, error) => {

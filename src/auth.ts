@@ -382,6 +382,7 @@ const KNOWN_ERRORS: readonly string[] = [
   'authentication_failed',
   'invalid_token',
   'user_not_found',
+  'invalid_user',
   'no_role',
   'invalid_code',
 ] satisfies CallbackError[]
