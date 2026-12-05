@@ -50,7 +50,7 @@ auth.logout()                    // logout (API + Keycloak)
 ## Requirements
 
 - Vue 3.3+ (and vue-router 4 or 5 for the navigation guard, optional).
-- A Laravel API with [kaveraa/laravel-keycloak-sanctum](https://github.com/kaveraa/laravel-keycloak-sanctum). In its `.env`, the return page must point to the front-end:
+- A Laravel API with [kaveraa/laravel-keycloak-sanctum](https://github.com/kaveraa/laravel-keycloak-sanctum) 1.1 or later (it sends the login `state` back). In its `.env`, the return page must point to the front-end:
 
 ```dotenv
 KEYCLOAK_SANCTUM_FRONTEND_CALLBACK_URL=https://app.example.org/login/callback
@@ -146,6 +146,7 @@ onMounted(async () => {
 | `invalid_token`, `authentication_failed` | Login problem with Keycloak |
 | `invalid_code` | Code expired or already used (page reloaded, for example) |
 | `missing_code` | Page opened without `?code=` |
+| `invalid_state` | The login was not started with `auth.login()` in this tab (trapped link, or a link to the API login page) |
 | `network_error` | The API does not answer |
 
 ## Protect pages
@@ -303,6 +304,7 @@ The vue-router `meta` (`requiresAuth`, `roles`) are typed too.
 
 - **The token is only sent to the API**: `auth.fetch()` and `attachAxios()` only add it to requests to the `apiUrl` domain.
 - **Return page**: `login(returnTo)` only accepts paths of the site (`/...`). An external address is ignored.
+- **Login CSRF**: `login()` sends a random `state` that the API sends back with the code. `handleCallback()` refuses a code without this `state`, so a link with someone else's code cannot log the user in to another account. Always start the login with `auth.login()`, not a link to `loginUrl()`.
 - **Storage**: with `'local'` (the default), the token is kept in `localStorage`, like most SPAs. So a script injected in the page (XSS) can read it. Protect your front-end against XSS (no `v-html` with user data, Content-Security-Policy header). To reduce the risk, use `'session'` or `'memory'`, and a short token lifetime in the API (`KEYCLOAK_SANCTUM_TOKEN_EXPIRATION`).
 - The Keycloak tokens are checked in the API, by the Laravel package.
 

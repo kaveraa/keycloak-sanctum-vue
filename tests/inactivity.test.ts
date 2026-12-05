@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { API, makeAuth, storedSession } from './helpers'
+import { API, makeAuth, storedSession, callbackUrl } from './helpers'
 
 const app = () => ({ provide: vi.fn(), config: { globalProperties: {} } }) as never
 
@@ -52,7 +52,7 @@ describe('déconnexion après inactivité', () => {
     const { auth } = makeAuth({ inactivity: { timeout: 5 } }, { 'POST /sso/token': [200, { token: 't', user: {} }] })
     auth.install(app())
 
-    await auth.handleCallback('https://front.test/cb?code=abc')
+    await auth.handleCallback(callbackUrl())
     await vi.advanceTimersByTimeAsync(0)
 
     expect(auth.isAuthenticated.value).toBe(true)
@@ -115,7 +115,7 @@ describe('déconnexion après inactivité', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(auth.inactivity?.running).toBe(false)
 
-    await auth.handleCallback('https://front.test/cb?code=abc')
+    await auth.handleCallback(callbackUrl())
     await vi.advanceTimersByTimeAsync(0)
 
     expect(auth.inactivity?.running).toBe(true)

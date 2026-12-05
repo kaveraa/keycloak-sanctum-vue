@@ -54,6 +54,7 @@ export type CallbackResult<TUser extends AuthUser = AuthUser> =
  * - erreurs envoyées par l'API dans ?error= : access_denied, authentication_failed, invalid_token,
  *   user_not_found, invalid_user, no_role
  * - missing_code : la page a été ouverte sans ?code=
+ * - invalid_state : la connexion n'a pas été lancée par login() dans cet onglet (lien piégé, onglet changé)
  * - invalid_code : code expiré ou déjà utilisé
  * - network_error : l'API n'a pas répondu
  */
@@ -65,6 +66,7 @@ export type CallbackError =
   | 'invalid_user'
   | 'no_role'
   | 'missing_code'
+  | 'invalid_state'
   | 'invalid_code'
   | 'network_error'
   | (string & {})

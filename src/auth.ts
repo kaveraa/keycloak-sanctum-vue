@@ -77,7 +77,8 @@ export class KeycloakSanctum<TUser extends AuthUser = AuthUser> {
   }
 
   /**
-   * Redirige vers la connexion Keycloak.
+   * Redirige vers la connexion Keycloak. Le state envoyé doit revenir avec le code :
+   * un code obtenu par une connexion lancée ailleurs (lien piégé) est refusé.
    * @param returnTo chemin du front où revenir après la connexion (ex : '/projets/12')
    */
   login(returnTo?: string): void {
@@ -87,7 +88,10 @@ export class KeycloakSanctum<TUser extends AuthUser = AuthUser> {
       this.returnToStore.removeItem(this.returnToKey())
     }
 
-    window.location.assign(this.loginUrl())
+    const state = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('')
+    this.returnToStore.setItem(this.stateKey(), state)
+
+    window.location.assign(`${this.loginUrl()}?state=${state}`)
   }
 
   /**
@@ -97,6 +101,8 @@ export class KeycloakSanctum<TUser extends AuthUser = AuthUser> {
   async handleCallback(url: string = window.location.href): Promise<CallbackResult<TUser>> {
     const params = new URL(url, 'http://localhost').searchParams
     const returnTo = this.pullReturnTo()
+    const expectedState = this.returnToStore.getItem(this.stateKey())
+    this.returnToStore.removeItem(this.stateKey())
 
     const error = params.get('error')
     if (error !== null) {
@@ -106,6 +112,10 @@ export class KeycloakSanctum<TUser extends AuthUser = AuthUser> {
     const code = params.get('code')
     if (code === null || code === '') {
       return { ok: false, error: 'missing_code', returnTo }
+    }
+
+    if (expectedState === null || params.get('state') !== expectedState) {
+      return { ok: false, error: 'invalid_state', returnTo }
     }
 
     let response: Response
@@ -349,6 +359,10 @@ export class KeycloakSanctum<TUser extends AuthUser = AuthUser> {
     this.returnToStore.removeItem(this.returnToKey())
 
     return value !== null && isSafePath(value) ? value : null
+  }
+
+  private stateKey(): string {
+    return this.store.key + ':state'
   }
 
   private returnToKey(): string {
