@@ -50,7 +50,16 @@ export class InactivityTimer {
   start(minutes: number): void {
     this.stop()
     this.timeoutMs = minutes * 60_000
-    this.lastActivity = Date.now()
+
+    // Reprend la dernière activité connue : fermer l'onglet ne remet pas le délai à zéro
+    const now = Date.now()
+    const last = Number(this.readShared())
+    if (last > 0 && last <= now) {
+      this.lastActivity = last
+    } else {
+      this.lastActivity = now
+      this.share(now)
+    }
 
     for (const event of this.events) {
       window.addEventListener(event, this.onActivity, { passive: true })
@@ -76,6 +85,19 @@ export class InactivityTimer {
   }
 
   /**
+   * Arrête le minuteur et oublie la dernière activité (déconnexion, nouvelle connexion).
+   */
+  reset(): void {
+    this.stop()
+    this.lastShared = 0
+    try {
+      this.shared.removeItem(this.callbacks.storageKey)
+    } catch {
+      // stockage indisponible
+    }
+  }
+
+  /**
    * Compte une activité (par exemple un bouton "Rester connecté" dans l'avertissement).
    */
   touch(): void {
@@ -88,15 +110,27 @@ export class InactivityTimer {
 
     // Partage l'activité avec les autres onglets, au plus toutes les 5 secondes
     if (now - this.lastShared > 5000) {
-      this.lastShared = now
-      try {
-        this.shared.setItem(this.callbacks.storageKey, String(now))
-      } catch {
-        // stockage indisponible : chaque onglet compte sa propre activité
-      }
+      this.share(now)
     }
 
     this.tick()
+  }
+
+  private share(now: number): void {
+    this.lastShared = now
+    try {
+      this.shared.setItem(this.callbacks.storageKey, String(now))
+    } catch {
+      // stockage indisponible : chaque onglet compte sa propre activité
+    }
+  }
+
+  private readShared(): string | null {
+    try {
+      return this.shared.getItem(this.callbacks.storageKey)
+    } catch {
+      return null
+    }
   }
 
   private readonly onSharedActivity = (event: StorageEvent): void => {

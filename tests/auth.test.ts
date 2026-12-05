@@ -30,6 +30,12 @@ describe('session', () => {
     expect(makeAuth().auth.isAuthenticated.value).toBe(false)
   })
 
+  it('ignore une session expirée', () => {
+    localStorage.setItem('keycloak-sanctum', JSON.stringify({ token: 't', user: {}, expiresAt: '2000-01-01T00:00:00Z' }))
+
+    expect(makeAuth().auth.isAuthenticated.value).toBe(false)
+  })
+
   it('stockage en mémoire : rien dans localStorage', async () => {
     const { auth } = makeAuth({ storage: 'memory' }, { 'POST /sso/token': [200, { token: 't', user: {} }] })
 
@@ -83,11 +89,21 @@ describe('connexion', () => {
     mockNavigation()
     const { auth } = makeAuth({}, { 'POST /sso/token': [200, { token: 't', user: {} }] })
 
-    for (const returnTo of ['https://pirate.test', '//pirate.test', '/\\pirate.test']) {
+    for (const returnTo of ['https://pirate.test', '//pirate.test', '/\\pirate.test', '/\t/pirate.test', '/\n/pirate.test']) {
       auth.login(returnTo)
       const result = await auth.handleCallback('https://front.test/cb?code=abc')
       expect(result.returnTo).toBeNull()
     }
+  })
+
+  it('login() sans page de retour oublie la précédente', async () => {
+    mockNavigation()
+    const { auth } = makeAuth({}, { 'POST /sso/token': [200, { token: 't', user: {} }] })
+
+    auth.login('/admin')
+    auth.login()
+
+    expect((await auth.handleCallback('https://front.test/cb?code=abc')).returnTo).toBeNull()
   })
 
   it('échange le code contre le jeton', async () => {
@@ -110,6 +126,7 @@ describe('connexion', () => {
     ['?error=user_not_found', 'user_not_found'],
     ['?error=access_denied', 'access_denied'],
     ['', 'missing_code'],
+    ['?error=Votre+compte+est+bloqu%C3%A9', 'authentication_failed'],
   ])('erreur dans l\'adresse de retour %s', async (query, error) => {
     const { auth, fetch } = makeAuth()
 
@@ -122,6 +139,12 @@ describe('connexion', () => {
 
     expect(await auth.handleCallback('https://front.test/cb?code=old')).toMatchObject({ ok: false, error: 'invalid_code' })
     expect(auth.isAuthenticated.value).toBe(false)
+  })
+
+  it('erreur inconnue renvoyée par l\'API', async () => {
+    const { auth } = makeAuth({}, { 'POST /sso/token': [422, { error: '<b>texte libre</b>' }] })
+
+    expect(await auth.handleCallback('https://front.test/cb?code=abc')).toMatchObject({ ok: false, error: 'invalid_code' })
   })
 
   it('API injoignable', async () => {
@@ -178,6 +201,23 @@ describe('fetch authentifié', () => {
     expect(auth.roles.value).toEqual(['reader'])
     expect(auth.token.value).toBe('stored-token')
   })
+
+  it('fetchUser() retourne null si l\'API ne répond pas ou ne renvoie pas du JSON', async () => {
+    storedSession()
+    const down = makeAuth({}, { 'GET /sso/user': () => { throw new TypeError('Failed to fetch') } }).auth
+    expect(await down.fetchUser()).toBeNull()
+
+    const fetch = vi.fn(async () => new Response('<html>', { status: 200 }))
+    expect(await makeAuth({ fetch }).auth.fetchUser()).toBeNull()
+  })
+
+  it('réessaie /sso/settings après une erreur de l\'API', async () => {
+    const { auth, fetch } = makeAuth({}, { 'GET /sso/settings': [503, {}] })
+
+    expect(await auth.settings()).toBeNull()
+    expect(await auth.settings()).toBeNull()
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
 })
 
 describe('déconnexion', () => {
@@ -205,6 +245,15 @@ describe('déconnexion', () => {
     expect(assign).not.toHaveBeenCalled()
   })
 
+  it('ignore une adresse de déconnexion qui n\'est pas http(s)', async () => {
+    storedSession()
+    const assign = mockNavigation()
+    const { auth } = makeAuth({}, { 'POST /sso/logout': [200, { logout_url: 'javascript:alert(1)' }] })
+
+    expect(await auth.logout()).toBeNull()
+    expect(assign).not.toHaveBeenCalled()
+  })
+
   it('efface la session même si l\'API ne répond pas', async () => {
     storedSession()
     mockNavigation()
@@ -228,6 +277,10 @@ describe('plusieurs onglets', () => {
     storedSession('other-tab-token')
     window.dispatchEvent(new StorageEvent('storage', { key: 'keycloak-sanctum' }))
     expect(auth.token.value).toBe('other-tab-token')
+
+    localStorage.clear()
+    window.dispatchEvent(new StorageEvent('storage', { key: null }))
+    expect(auth.isAuthenticated.value).toBe(false)
 
     auth.destroy()
   })

@@ -22,7 +22,7 @@ export function attachAxios<T extends AxiosLike>(auth: KeycloakSanctum<any>, ins
   instance.interceptors.request.use((config) => {
     const url = fullUrl(config?.baseURL ?? instance.defaults?.baseURL, config?.url)
 
-    if (auth.token.value !== null && auth.isApiUrl(auth.resolveUrl(url))) {
+    if (auth.token.value !== null && auth.isApiUrl(url)) {
       const headers = config.headers ?? {}
       if (typeof headers.set === 'function') {
         if (!headers.has?.('Authorization')) headers.set('Authorization', `Bearer ${auth.token.value}`)
@@ -41,7 +41,7 @@ export function attachAxios<T extends AxiosLike>(auth: KeycloakSanctum<any>, ins
       const config = error?.config
       const url = fullUrl(config?.baseURL ?? instance.defaults?.baseURL, config?.url)
 
-      if (error?.response?.status === 401 && auth.isApiUrl(auth.resolveUrl(url))) {
+      if (error?.response?.status === 401 && auth.isApiUrl(url)) {
         auth.expire()
       }
 

@@ -4,6 +4,38 @@
 
 **EN** All important changes of the package are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Sécurité / Security
+
+- **FR** La déconnexion pour inactivité supprime aussi le jeton côté API (`POST /sso/logout`), plus seulement la session locale.
+  **EN** The inactivity logout now also deletes the token in the API (`POST /sso/logout`), not only the local session.
+- **FR** Le délai d'inactivité continue de courir quand l'onglet ou le navigateur est fermé : au retour, une session restée inactive trop longtemps est fermée.
+  **EN** The inactivity delay keeps running while the tab or browser is closed: when the user comes back, a session idle for too long is closed.
+- **FR** Une session enregistrée dont `expires_at` est passé n'est plus reprise au chargement.
+  **EN** A stored session whose `expires_at` has passed is no longer restored on load.
+- **FR** La page de retour refuse les caractères de contrôle (`/\t/site.com` devenait `//site.com` dans le navigateur).
+  **EN** The return page rejects control characters (`/\t/site.com` became `//site.com` in the browser).
+- **FR** `handleCallback()` ne renvoie que les codes d'erreur connus, jamais le texte libre lu dans l'adresse.
+  **EN** `handleCallback()` only returns known error codes, never free text read from the URL.
+- **FR** `logout()` ne redirige que vers une adresse `http(s)`.
+  **EN** `logout()` only redirects to an `http(s)` address.
+- **FR** `attachAxios` décide d'envoyer le jeton d'après l'adresse réelle de la requête : un `baseURL` relatif vise le front, pas l'API.
+  **EN** `attachAxios` decides whether to send the token from the real request address: a relative `baseURL` targets the front-end, not the API.
+
+### Corrections / Fixed
+
+- **FR** `fetchUser()` retourne `null` quand l'API ne répond pas ou ne renvoie pas du JSON, au lieu de lever une erreur.
+  **EN** `fetchUser()` returns `null` when the API does not answer or does not return JSON, instead of throwing.
+- **FR** Une erreur de `/sso/settings` n'est plus gardée en mémoire : l'appel suivant réessaie.
+  **EN** An error from `/sso/settings` is no longer cached: the next call tries again.
+- **FR** `login()` sans page de retour oublie celle d'une connexion abandonnée.
+  **EN** `login()` without a return page forgets the one from an abandoned login.
+- **FR** Un `localStorage.clear()` dans un autre onglet déconnecte aussi cet onglet.
+  **EN** A `localStorage.clear()` in another tab also logs out this tab.
+- **FR** `exports` expose `./package.json`, et les sourcemaps ne sont plus publiées (elles pointaient vers des sources absentes du paquet).
+  **EN** `exports` exposes `./package.json`, and sourcemaps are no longer published (they pointed to sources missing from the package).
+
 ## [1.0.3] - 2026-09-30
 
 ### Documentation
