@@ -32,6 +32,17 @@ export function makeAuth(options: KeycloakSanctumOptions = {}, routes: Parameter
 }
 
 /**
+ * API return URL, with the state kept by login() (or a test state).
+ */
+export function callbackUrl(query = 'code=abc'): string {
+  const key = 'keycloak-sanctum:state'
+  const state = sessionStorage.getItem(key) ?? 'test-state-0123456789'
+  sessionStorage.setItem(key, state)
+
+  return `https://front.test/login/callback?${query}&state=${state}`
+}
+
+/**
  * Prevents real navigation and records the requested URLs.
  */
 export function mockNavigation() {

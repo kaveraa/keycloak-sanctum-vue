@@ -60,7 +60,7 @@ describe('createAuthGuard', () => {
 
     await router.push('/projects')
 
-    expect(assign).toHaveBeenCalledWith('https://api.example.test/sso/login')
+    expect(assign).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/api\.example\.test\/sso\/login\?state=/))
     expect(router.currentRoute.value.path).toBe('/')
   })
 

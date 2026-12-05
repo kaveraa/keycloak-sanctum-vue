@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { API, makeAuth, mockNavigation, storedSession } from './helpers'
+import { API, makeAuth, mockNavigation, storedSession, callbackUrl } from './helpers'
 
 beforeEach(() => {
   localStorage.clear()
@@ -39,7 +39,7 @@ describe('session', () => {
   it('stockage en mémoire : rien dans localStorage', async () => {
     const { auth } = makeAuth({ storage: 'memory' }, { 'POST /sso/token': [200, { token: 't', user: {} }] })
 
-    await auth.handleCallback('https://front.test/login/callback?code=abc')
+    await auth.handleCallback(callbackUrl())
 
     expect(auth.isAuthenticated.value).toBe(true)
     expect(localStorage.getItem('keycloak-sanctum')).toBeNull()
@@ -48,7 +48,7 @@ describe('session', () => {
   it('stockage de session', async () => {
     const { auth } = makeAuth({ storage: 'session' }, { 'POST /sso/token': [200, { token: 't', user: {} }] })
 
-    await auth.handleCallback('https://front.test/login/callback?code=abc')
+    await auth.handleCallback(callbackUrl())
 
     expect(sessionStorage.getItem('keycloak-sanctum')).toContain('"token":"t"')
     expect(localStorage.getItem('keycloak-sanctum')).toBeNull()
@@ -80,8 +80,8 @@ describe('connexion', () => {
 
     auth.login('/projets/12?onglet=2')
 
-    expect(assign).toHaveBeenCalledWith(`${API}/sso/login`)
-    const result = await auth.handleCallback('https://front.test/login/callback?code=abc')
+    expect(assign).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/api\.example\.test\/sso\/login\?state=[0-9a-f]{48}$/))
+    const result = await auth.handleCallback(callbackUrl())
     expect(result.returnTo).toBe('/projets/12?onglet=2')
   })
 
@@ -91,7 +91,7 @@ describe('connexion', () => {
 
     for (const returnTo of ['https://pirate.test', '//pirate.test', '/\\pirate.test', '/\t/pirate.test', '/\n/pirate.test']) {
       auth.login(returnTo)
-      const result = await auth.handleCallback('https://front.test/cb?code=abc')
+      const result = await auth.handleCallback(callbackUrl())
       expect(result.returnTo).toBeNull()
     }
   })
@@ -103,7 +103,7 @@ describe('connexion', () => {
     auth.login('/admin')
     auth.login()
 
-    expect((await auth.handleCallback('https://front.test/cb?code=abc')).returnTo).toBeNull()
+    expect((await auth.handleCallback(callbackUrl())).returnTo).toBeNull()
   })
 
   it('échange le code contre le jeton', async () => {
@@ -111,7 +111,7 @@ describe('connexion', () => {
       'POST /sso/token': [200, { token: 'new-token', token_type: 'Bearer', expires_at: null, user: { id: 7, name: 'Jean', roles: ['editor'] } }],
     })
 
-    const result = await auth.handleCallback('https://front.test/login/callback?code=abc')
+    const result = await auth.handleCallback(callbackUrl())
 
     expect(result).toEqual({ ok: true, user: { id: 7, name: 'Jean', roles: ['editor'] }, returnTo: null })
     expect(auth.token.value).toBe('new-token')
@@ -135,23 +135,36 @@ describe('connexion', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
+  it('refuse un code sans le state de la connexion lancée dans cet onglet', async () => {
+    mockNavigation()
+    const { auth, fetch } = makeAuth({}, { 'POST /sso/token': [200, { token: 't', user: {} }] })
+
+    expect(await auth.handleCallback('https://front.test/cb?code=attaquant')).toMatchObject({ ok: false, error: 'invalid_state' })
+
+    auth.login()
+    expect(await auth.handleCallback('https://front.test/cb?code=attaquant&state=autre')).toMatchObject({ ok: false, error: 'invalid_state' })
+
+    expect(fetch).not.toHaveBeenCalled()
+    expect(auth.isAuthenticated.value).toBe(false)
+  })
+
   it('code expiré ou déjà utilisé', async () => {
     const { auth } = makeAuth({}, { 'POST /sso/token': [422, { message: 'Code invalide ou expiré.', error: 'invalid_code' }] })
 
-    expect(await auth.handleCallback('https://front.test/cb?code=old')).toMatchObject({ ok: false, error: 'invalid_code' })
+    expect(await auth.handleCallback(callbackUrl('code=old'))).toMatchObject({ ok: false, error: 'invalid_code' })
     expect(auth.isAuthenticated.value).toBe(false)
   })
 
   it('erreur inconnue renvoyée par l\'API', async () => {
     const { auth } = makeAuth({}, { 'POST /sso/token': [422, { error: '<b>texte libre</b>' }] })
 
-    expect(await auth.handleCallback('https://front.test/cb?code=abc')).toMatchObject({ ok: false, error: 'invalid_code' })
+    expect(await auth.handleCallback(callbackUrl())).toMatchObject({ ok: false, error: 'invalid_code' })
   })
 
   it('API injoignable', async () => {
     const { auth } = makeAuth({}, { 'POST /sso/token': () => { throw new TypeError('Failed to fetch') } })
 
-    expect(await auth.handleCallback('https://front.test/cb?code=abc')).toMatchObject({ ok: false, error: 'network_error' })
+    expect(await auth.handleCallback(callbackUrl())).toMatchObject({ ok: false, error: 'network_error' })
   })
 })
 

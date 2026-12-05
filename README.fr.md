@@ -50,7 +50,7 @@ auth.logout()                    // déconnexion (API + Keycloak)
 ## Prérequis
 
 - Vue 3.3+ (et vue-router 4 ou 5 pour le garde de navigation, facultatif).
-- Une API Laravel avec [kaveraa/laravel-keycloak-sanctum](https://github.com/kaveraa/laravel-keycloak-sanctum). Dans son `.env`, la page de retour doit pointer vers le front :
+- Une API Laravel avec [kaveraa/laravel-keycloak-sanctum](https://github.com/kaveraa/laravel-keycloak-sanctum) 1.2 ou plus récent (il renvoie le `state` de connexion). Dans son `.env`, la page de retour doit pointer vers le front :
 
 ```dotenv
 KEYCLOAK_SANCTUM_FRONTEND_CALLBACK_URL=https://app.example.org/login/callback
@@ -146,6 +146,7 @@ onMounted(async () => {
 | `invalid_token`, `authentication_failed` | Problème de connexion avec Keycloak |
 | `invalid_code` | Code expiré ou déjà utilisé (page rechargée, par exemple) |
 | `missing_code` | Page ouverte sans `?code=` |
+| `invalid_state` | La connexion n'a pas été lancée avec `auth.login()` dans cet onglet (lien piégé, ou lien direct vers la page de connexion de l'API) |
 | `network_error` | L'API ne répond pas |
 
 ## Protéger les pages
@@ -303,6 +304,7 @@ Les `meta` de vue-router (`requiresAuth`, `roles`) sont aussi typées.
 
 - **Le jeton n'est envoyé qu'à l'API** : `auth.fetch()` et `attachAxios()` ne l'ajoutent qu'aux requêtes vers le domaine de `apiUrl`.
 - **Page de retour** : `login(returnTo)` n'accepte que des chemins du site (`/...`). Une adresse externe est ignorée.
+- **CSRF de connexion** : `login()` envoie un `state` aléatoire que l'API renvoie avec le code. `handleCallback()` refuse un code sans ce `state` : un lien contenant le code de quelqu'un d'autre ne peut pas connecter l'utilisateur à un autre compte. Lancez toujours la connexion avec `auth.login()`, pas avec un lien vers `loginUrl()`.
 - **Stockage** : avec `'local'` (le défaut), le jeton est gardé dans `localStorage`, comme la plupart des SPA. Il est donc lisible par un script injecté dans la page (faille XSS). Protégez votre front contre les XSS (pas de `v-html` sur des données utilisateur, en-tête Content-Security-Policy). Pour limiter l'exposition, utilisez `'session'` ou `'memory'`, et une durée de vie courte côté API (`KEYCLOAK_SANCTUM_TOKEN_EXPIRATION`).
 - La vérification des jetons Keycloak se fait côté API, dans le paquet Laravel.
 

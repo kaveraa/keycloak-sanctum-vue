@@ -6,6 +6,11 @@
 
 ## [Unreleased]
 
+### Changement cassant / Breaking change
+
+- **FR** Protection contre le CSRF de connexion : `login()` envoie un `state` aléatoire à `/sso/login`, et `handleCallback()` refuse un code qui ne revient pas avec ce `state` (nouvelle erreur `invalid_state`). Demande `kaveraa/laravel-keycloak-sanctum` 1.2 ou plus récent. La connexion doit être lancée avec `auth.login()`, plus avec un lien vers `loginUrl()`.
+  **EN** Login CSRF protection: `login()` sends a random `state` to `/sso/login`, and `handleCallback()` refuses a code that does not come back with this `state` (new `invalid_state` error). Requires `kaveraa/laravel-keycloak-sanctum` 1.2 or later. The login must be started with `auth.login()`, not with a link to `loginUrl()`.
+
 ### Sécurité / Security
 
 - **FR** La déconnexion pour inactivité supprime aussi le jeton côté API (`POST /sso/logout`), plus seulement la session locale.
