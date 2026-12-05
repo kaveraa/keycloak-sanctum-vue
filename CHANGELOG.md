@@ -36,6 +36,22 @@
 - **FR** `exports` expose `./package.json`, et les sourcemaps ne sont plus publiées (elles pointaient vers des sources absentes du paquet).
   **EN** `exports` exposes `./package.json`, and sourcemaps are no longer published (they pointed to sources missing from the package).
 
+### Maintenance
+
+- **FR** Les outils de développement sont mis à jour (vite, vitest, happy-dom, tsdown). `glob` et `minimatch`, utilisés par `@vue/test-utils`, sont forcés vers une version corrigée pour fermer les alertes de sécurité. Ces paquets servent seulement aux tests : le code publié ne change pas.
+  **EN** The development tools are updated (vite, vitest, happy-dom, tsdown). `glob` and `minimatch`, used by `@vue/test-utils`, are forced to a fixed version to close the security alerts. These packages are only used for the tests: the published code does not change.
+
+## [1.1.0] - 2026-10-08
+
+### Maintenance
+
+- **FR** Le champ `engines` du paquet demande maintenant Node.js 22 ou plus, les versions plus anciennes ne sont plus maintenues. Le code publié ne change pas.
+  **EN** The package `engines` field now asks for Node.js 22 or more, as older versions are no longer maintained. The published code does not change.
+- **FR** Le paquet est construit avec TypeScript 7. Les fichiers de types publiés sont identiques.
+  **EN** The package is built with TypeScript 7. The published type files are identical.
+- **FR** Le paquet est construit avec tsdown à la place de tsup, qui ne prend pas en charge TypeScript 6. Mêmes fichiers dans `dist/`, aucun changement dans le code. Pour développer, il faut maintenant Node.js 22 ou plus.
+  **EN** The package is built with tsdown instead of tsup, which does not support TypeScript 6. Same files in `dist/`, no code change. Development now needs Node.js 22 or more.
+
 ## [1.0.3] - 2026-09-30
 
 ### Documentation
